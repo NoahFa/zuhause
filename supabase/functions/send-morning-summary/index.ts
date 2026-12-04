@@ -165,8 +165,10 @@ Deno.serve(async request => {
     if (waste.length) items.push({ sort: '00:03', text: `🗑 Heute Abholung: ${waste.join(', ')}` })
     const tasks = withUpcomingRounds(stateByHousehold.get(member.household_id)?.householdTasks || [], today).filter((task: any) => !task.done && !task.skipped && task.dueOn && task.dueOn <= today && (!task.person || task.person === 'Gemeinsam' || task.person === personKey))
     if (tasks.length) {
-      const overdue = tasks.filter((task: any) => task.dueOn < today).length
-      items.push({ sort: '99:99', text: tasks.length === 1 ? `✓ Aufgabe: ${tasks[0].title}${overdue ? ' (überfällig)' : ''}` : `✓ ${tasks.length} Aufgaben offen${overdue ? ` (${overdue} überfällig)` : ''}` })
+      // Aufgaben mit Namen statt nur der Anzahl (Wunsch Noah, 04.12.2026); Überfälliges zuerst, höchstens 5 Namen.
+      const sorted = [...tasks].sort((x: any, y: any) => String(x.dueOn).localeCompare(String(y.dueOn)))
+      const names = sorted.slice(0, 5).map((task: any) => `${task.title}${task.dueOn < today ? ' (überfällig)' : ''}`)
+      items.push({ sort: '99:99', text: `✓ ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}: ${names.join(', ')}${tasks.length > 5 ? ` und ${tasks.length - 5} weitere` : ''}` })
     }
     if (personKey === 'person1') for (const job of stateByHousehold.get(member.household_id)?.montageJobs || []) {
       if (job?.date === today && job.status !== 'done') items.push({ sort: '00:04', text: `🔧 Montage: ${job.title}${job.status === 'ready' ? ' (vorbereitet)' : ''}` })
@@ -182,7 +184,7 @@ Deno.serve(async request => {
         else if (exam.date === inDays(7)) items.push({ sort: '00:07', text: `📝 In einer Woche: ${label}` })
       }
       const work = (charleen.work || []).filter((todo: any) => !todo.done && todo.dueOn && todo.dueOn <= today)
-      if (work.length) items.push({ sort: '99:97', text: work.length === 1 ? `🤝 Caritas: ${work[0].title}` : `🤝 Caritas: ${work.length} To-dos fällig` })
+      if (work.length) items.push({ sort: '99:97', text: `🤝 Caritas: ${work.slice(0, 5).map((todo: any) => todo.title).join(', ')}${work.length > 5 ? ` und ${work.length - 5} weitere` : ''}` })
     }
     for (const care of stateByHousehold.get(member.household_id)?.lou?.care || []) {
       if (care?.nextDue && care.nextDue <= today) items.push({ sort: '99:98', text: `🐾 Lou: ${care.title}${care.nextDue < today ? ' (überfällig)' : ' ist heute dran'}` })
