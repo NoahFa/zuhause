@@ -130,19 +130,28 @@ async function loadHouseholdOnce(){
   const {data:member,error:memberError}=await cloud.from('household_members').select('household_id,display_name,role').eq('user_id',currentUser.id).maybeSingle();
   if(memberError){return connectionProblem()}
   if(!member){cloudReady=false;showAuthPanel('householdSetup');return}
-  const {data:household,error:householdError}=await cloud.from('households').select('id,name,join_code').eq('id',member.household_id).single();
+  // Schneller Start: Haushalt, Mitglieder und gespeicherter Stand gleichzeitig laden statt nacheinander.
+  const [householdResult,membersResult,stateResult]=await Promise.all([
+    cloud.from('households').select('id,name,join_code').eq('id',member.household_id).single(),
+    cloud.from('household_members').select('user_id,display_name,role').eq('household_id',member.household_id),
+    cloud.from('app_state').select('data,updated_at,revision').eq('household_id',member.household_id).single()
+  ]);
+  const {data:household,error:householdError}=householdResult;
   if(householdError){return connectionProblem()}
   currentHousehold=household;currentMemberName=member.display_name||'';
-  const {data:members}=await cloud.from('household_members').select('user_id,display_name,role').eq('household_id',household.id);
+  const members=membersResult.data;
   householdMembers=members||[];updatePersonNames(householdMembers);
-  const {data:row,error:stateError}=await cloud.from('app_state').select('data,updated_at,revision').eq('household_id',household.id).single();
+  const {data:row,error:stateError}=stateResult;
   if(stateError){return connectionProblem()}
   const scoped=readJson(scopedStorageKey()),dirty=localStorage.getItem(scopedStorageKey('dirty'))==='1',storedBase=readJson(scopedStorageKey('base'));
   lastSyncedState=mergedState(row.data);state=dirty&&scoped?mergeStates(row.data,scoped,storedBase||lastSyncedState):structuredClone(lastSyncedState);localDirty=dirty;localChangeVersion=dirty?1:0;storeScopedState();lastCloudUpdate=row.updated_at;cloudRevision=Number(row.revision||0);
-  cloudReady=true;updateStorageExplanation();await loadAutomaticContent();
+  cloudReady=true;updateStorageExplanation();
+  // Automatische Termine (Müll, Fußball) laden parallel zum Kalender, Dokumente erst nach dem Öffnen der App.
+  const automaticLoad=loadAutomaticContent().catch(()=>{});
   await window.ZuhauseCalendar?.connect({cloud,household,user:currentUser,members:members||[],legacyAppointments:state.appointments,automaticEvents,callbacks:{toast,go,detail:openDetail,remindersSelected:reminderHint}});refreshPushSubscription();
-  renderAll();renderInsurance();window.ZuhauseRecipes?.sync?.();await loadDocuments();
+  renderAll();renderInsurance();
   connectionAttempts=0;clearTimeout(connectionRetry);$('#authScreen').hidden=true;setSyncStatus('Sicher gespeichert','connected');
+  window.ZuhauseRecipes?.sync?.();loadDocuments().catch(()=>{});automaticLoad.then(()=>renderAll()).catch(()=>{});
   if(dirty||!row.data||!Object.keys(row.data).length){setDirty(true);await saveCloudState()}
   if(!state.settings?.sampleDataRemoved)await removeSampleDataOnce();
 }

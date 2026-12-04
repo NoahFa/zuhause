@@ -1,6 +1,6 @@
-const CACHE='zuhause-v58';
-const WORKSPACE_ASSETS=['./workspaces.css?v=58','./workspaces.js?v=58','./lou.js?v=58','./charleen.js?v=58','./noah-jobs.js?v=58','./scan-analyse.js?v=58','./scanner.js?v=58','./documents-view.js?v=58','./recipes.js?v=58'];
-const ASSETS=['./','./index.html','./styles.css?v=58','./features.css?v=58','./calendar.js?v=58','./app.js?v=58','./features.js?v=58','./vendor/supabase.min.js?v=2.118.0','./manifest.webmanifest?v=58','./icon.svg?v=58','./apple-touch-icon.png?v=58','./icon-192.png?v=58','./icon-512.png?v=58','./icon-maskable-512.png?v=58'];
+const CACHE='zuhause-v59';
+const WORKSPACE_ASSETS=['./workspaces.css?v=59','./workspaces.js?v=59','./lou.js?v=59','./charleen.js?v=59','./noah-jobs.js?v=59','./scan-analyse.js?v=59','./scanner.js?v=59','./documents-view.js?v=59','./recipes.js?v=59'];
+const ASSETS=['./','./index.html','./styles.css?v=59','./features.css?v=59','./calendar.js?v=59','./app.js?v=59','./features.js?v=59','./vendor/supabase.min.js?v=2.118.0','./manifest.webmanifest?v=59','./icon.svg?v=59','./apple-touch-icon.png?v=59','./icon-192.png?v=59','./icon-512.png?v=59','./icon-maskable-512.png?v=59'];
 // Werkzeuge für Scanner (PDF, Texterkennung) liegen in einem eigenen Zwischenspeicher, der bei App-Updates erhalten bleibt –
 // so klappt Scannen ohne Internet auch direkt nach einem Update. Beim Austausch einer Datei unter vendor/ VENDOR_CACHE hochzählen.
 const VENDOR_CACHE='zuhause-vendor-2';
@@ -21,13 +21,20 @@ self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;
   const url=new URL(event.request.url);
   if(isVendor(url)){event.respondWith(caches.open(VENDOR_CACHE).then(async cache=>{const hit=await cache.match(event.request,{ignoreSearch:true});if(hit)return hit;const response=await fetch(event.request);if(response.ok)cache.put(event.request,response.clone());return response}));return}
-  if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(()=>caches.match('./index.html')));return}
+  // Startseite: aus dem Netz, aber höchstens 3 Sekunden warten – sonst sofort die gespeicherte Fassung zeigen.
+  if(event.request.mode==='navigate'){
+    const network=fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put('./index.html',copy))}return response});
+    event.respondWith(Promise.race([network,new Promise(resolve=>setTimeout(resolve,3000))]).then(response=>response||caches.match('./index.html').then(hit=>hit||network)).catch(()=>caches.match('./index.html')));
+    return;
+  }
+  // Dateien mit Versionsnummer (?v=) ändern sich nie: direkt aus dem Speicher, ohne Download bei jedem Start.
+  if(url.searchParams.has('v')){event.respondWith(caches.open(CACHE).then(async cache=>{const hit=await cache.match(event.request);if(hit)return hit;const response=await fetch(event.request);if(response.ok)cache.put(event.request,response.clone());return response}));return}
   event.respondWith(fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}return response}).catch(async()=>await caches.match(event.request)||new Response('Offline',{status:503,statusText:'Offline'})));
 });
 self.addEventListener('push',event=>{
   let data={};try{data=event.data?.json()||{}}catch{data={body:event.data?.text()}}
   const title=data.title||'Zuhause';
-  event.waitUntil(self.registration.showNotification(title,{body:data.body||'Es gibt eine neue Erinnerung.',icon:'./icon-192.png?v=58',badge:'./icon-192.png?v=58',tag:data.tag||'zuhause-erinnerung',data:{url:data.url||'./?page=calendar'},renotify:false}));
+  event.waitUntil(self.registration.showNotification(title,{body:data.body||'Es gibt eine neue Erinnerung.',icon:'./icon-192.png?v=59',badge:'./icon-192.png?v=59',tag:data.tag||'zuhause-erinnerung',data:{url:data.url||'./?page=calendar'},renotify:false}));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();const target=new URL(String(event.notification.data?.url||'./?page=calendar').replace(/^\//,'./'),self.registration.scope).href;
