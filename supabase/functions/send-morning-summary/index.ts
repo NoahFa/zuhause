@@ -165,10 +165,10 @@ Deno.serve(async request => {
     if (waste.length) items.push({ sort: '00:03', text: `🗑 Heute Abholung: ${waste.join(', ')}` })
     const tasks = withUpcomingRounds(stateByHousehold.get(member.household_id)?.householdTasks || [], today).filter((task: any) => !task.done && !task.skipped && task.dueOn && task.dueOn <= today && (!task.person || task.person === 'Gemeinsam' || task.person === personKey))
     if (tasks.length) {
-      // Aufgaben mit Namen statt nur der Anzahl (Wunsch Noah, 04.12.2026); Überfälliges zuerst, höchstens 5 Namen.
+      // Aufgaben mit Namen statt nur der Anzahl, immer alle (Wunsch Noah, 04.12.2026); Überfälliges zuerst.
       const sorted = [...tasks].sort((x: any, y: any) => String(x.dueOn).localeCompare(String(y.dueOn)))
-      const names = sorted.slice(0, 5).map((task: any) => `${task.title}${task.dueOn < today ? ' (überfällig)' : ''}`)
-      items.push({ sort: '99:99', text: `✓ ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}: ${names.join(', ')}${tasks.length > 5 ? ` und ${tasks.length - 5} weitere` : ''}` })
+      const names = sorted.map((task: any) => `${task.title}${task.dueOn < today ? ' (überfällig)' : ''}`)
+      items.push({ sort: '99:99', text: `✓ ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}: ${names.join(', ')}` })
     }
     if (personKey === 'person1') for (const job of stateByHousehold.get(member.household_id)?.montageJobs || []) {
       if (job?.date === today && job.status !== 'done') items.push({ sort: '00:04', text: `🔧 Montage: ${job.title}${job.status === 'ready' ? ' (vorbereitet)' : ''}` })
@@ -184,15 +184,15 @@ Deno.serve(async request => {
         else if (exam.date === inDays(7)) items.push({ sort: '00:07', text: `📝 In einer Woche: ${label}` })
       }
       const work = (charleen.work || []).filter((todo: any) => !todo.done && todo.dueOn && todo.dueOn <= today)
-      if (work.length) items.push({ sort: '99:97', text: `🤝 Caritas: ${work.slice(0, 5).map((todo: any) => todo.title).join(', ')}${work.length > 5 ? ` und ${work.length - 5} weitere` : ''}` })
+      if (work.length) items.push({ sort: '99:97', text: `🤝 Caritas: ${work.map((todo: any) => todo.title).join(', ')}` })
     }
     for (const care of stateByHousehold.get(member.household_id)?.lou?.care || []) {
       if (care?.nextDue && care.nextDue <= today) items.push({ sort: '99:98', text: `🐾 Lou: ${care.title}${care.nextDue < today ? ' (überfällig)' : ' ist heute dran'}` })
     }
     // Nachricht kommt jeden Morgen (Wunsch Noah, 18.11.2026): mit Wetter, an leeren Tagen „Heute steht nichts an.“
     items.sort((a, b) => a.sort.localeCompare(b.sort))
-    const lines = [...(weather ? [weather] : []), ...items.slice(0, 5).map(item => item.text)]
-    if (items.length > 5) lines.push(`… und ${items.length - 5} weitere`)
+    // Immer alles zeigen, auch an vollen Tagen (Wunsch Noah, 04.12.2026) – keine Kürzung mehr auf 5 Zeilen.
+    const lines = [...(weather ? [weather] : []), ...items.map(item => item.text)]
     if (!items.length) lines.push('Heute steht nichts an.')
     const message = { title: `Guten Morgen, ${member.display_name || ''}!`.replace(', !', '!'), body: lines.join('\n'), tag: `morning:${today}`, url: './?page=today' }
     if (dry) { previews.push({ name: member.display_name, ...message }); continue }
