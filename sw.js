@@ -1,6 +1,6 @@
-const CACHE='zuhause-v59';
-const WORKSPACE_ASSETS=['./workspaces.css?v=59','./workspaces.js?v=59','./lou.js?v=59','./charleen.js?v=59','./noah-jobs.js?v=59','./scan-analyse.js?v=59','./scanner.js?v=59','./documents-view.js?v=59','./recipes.js?v=59'];
-const ASSETS=['./','./index.html','./styles.css?v=59','./features.css?v=59','./calendar.js?v=59','./app.js?v=59','./features.js?v=59','./vendor/supabase.min.js?v=2.118.0','./manifest.webmanifest?v=59','./icon.svg?v=59','./apple-touch-icon.png?v=59','./icon-192.png?v=59','./icon-512.png?v=59','./icon-maskable-512.png?v=59'];
+const CACHE='zuhause-v60';
+const WORKSPACE_ASSETS=['./workspaces.css?v=60','./workspaces.js?v=60','./lou.js?v=60','./charleen.js?v=60','./noah-jobs.js?v=60','./scan-analyse.js?v=60','./scanner.js?v=60','./documents-view.js?v=60','./recipes.js?v=60'];
+const ASSETS=['./','./index.html','./styles.css?v=60','./features.css?v=60','./calendar.js?v=60','./app.js?v=60','./features.js?v=60','./vendor/supabase.min.js?v=2.118.0','./manifest.webmanifest?v=60','./icon.svg?v=60','./apple-touch-icon.png?v=60','./icon-192.png?v=60','./icon-512.png?v=60','./icon-maskable-512.png?v=60'];
 // Werkzeuge für Scanner (PDF, Texterkennung) liegen in einem eigenen Zwischenspeicher, der bei App-Updates erhalten bleibt –
 // so klappt Scannen ohne Internet auch direkt nach einem Update. Beim Austausch einer Datei unter vendor/ VENDOR_CACHE hochzählen.
 const VENDOR_CACHE='zuhause-vendor-2';
@@ -34,7 +34,7 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
   let data={};try{data=event.data?.json()||{}}catch{data={body:event.data?.text()}}
   const title=data.title||'Zuhause';
-  event.waitUntil(self.registration.showNotification(title,{body:data.body||'Es gibt eine neue Erinnerung.',icon:'./icon-192.png?v=59',badge:'./icon-192.png?v=59',tag:data.tag||'zuhause-erinnerung',data:{url:data.url||'./?page=calendar'},renotify:false}));
+  event.waitUntil(self.registration.showNotification(title,{body:data.body||'Es gibt eine neue Erinnerung.',icon:'./icon-192.png?v=60',badge:'./icon-192.png?v=60',tag:data.tag||'zuhause-erinnerung',data:{url:data.url||'./?page=calendar'},renotify:false}));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();const target=new URL(String(event.notification.data?.url||'./?page=calendar').replace(/^\//,'./'),self.registration.scope).href;

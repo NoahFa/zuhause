@@ -363,3 +363,11 @@ button:focus-visible,.close:focus-visible,a:focus-visible,summary:focus-visible{
 /* Charleen: der laufende Monat ist die wichtigere Zahl, das Konto kleiner darüber (Prüfung 20.11.) */
 .ch-overtime .ch-module-head h2{font-size:22px}.ch-overtime-now{font-size:16px}.ch-overtime-now b{font-size:26px;font-family:Georgia,serif;font-weight:500}
 .nj-running-since{margin:2px 0 6px;color:var(--sage-dark);font-weight:600}
+
+/* Fachfarben (Charleen › Studium) */
+.ch-colors{border:0;padding:0;margin:0}.ch-color-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
+.ch-color{display:grid;justify-items:center;gap:4px;cursor:pointer;min-height:56px}.ch-color input{position:absolute;opacity:0;pointer-events:none}
+.ch-color i{width:36px;height:36px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.ch-color input:checked+i{border-color:#fff;box-shadow:0 0 0 3px #20251f}.ch-color input:focus-visible+i{outline:2px solid #20251f;outline-offset:3px}
+.ch-color small{font-size:11px;color:var(--muted)}
+.ch-module-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}

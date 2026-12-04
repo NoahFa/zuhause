@@ -35,7 +35,36 @@
   // Wichtig: Beim Abgleich mit dem anderen Handy wird der ganze Datenstand ersetzt. Fenster dürfen deshalb nicht mit
   // beim Öffnen gemerkten Objekten speichern, sondern holen sie beim Speichern über ihre ID neu (fresh*).
   const freshModule = id => data().modules.find(x => x.id === id);
-  function save(message) { persist(); render(); syncCalendar(); window.ZuhauseFeatures?.refresh?.(); if (message) toast(message); }
+  // Farben für Uni-Fächer im Kalender. Ohne eigene Wahl bekommt jedes Fach automatisch eine feste Farbe aus dieser Liste.
+  const SUBJECT_COLORS = {
+    violett: { name: 'Violett', color: '#7b4fc9', soft: '#ece4fa' }, tuerkis: { name: 'Türkis', color: '#0f8a8a', soft: '#d9f1f1' },
+    orange: { name: 'Orange', color: '#d9731a', soft: '#fbe8d6' }, pflaume: { name: 'Pflaume', color: '#9c2f7a', soft: '#f5dcec' },
+    braun: { name: 'Braun', color: '#8a5a2b', soft: '#efe3d6' }, indigo: { name: 'Indigo', color: '#3f51b5', soft: '#e1e5f7' },
+    oliv: { name: 'Oliv', color: '#6b7d1a', soft: '#eaefd5' }, rot: { name: 'Rot', color: '#c0392b', soft: '#f8dcd8' },
+    petrol: { name: 'Petrol', color: '#1d5c73', soft: '#d8e8ee' }, gelb: { name: 'Senf', color: '#b08a00', soft: '#f6edc8' },
+  };
+  const COLOR_KEYS = Object.keys(SUBJECT_COLORS);
+  function autoColorKey(name) { let hash = 0; for (const ch of String(name).toLowerCase()) hash = (hash * 31 + ch.codePointAt(0)) >>> 0; return COLOR_KEYS[hash % COLOR_KEYS.length]; }
+  // Fächer ohne eigene Wahl bekommen der Reihe nach (alphabetisch) noch freie Farben, damit sich keine doppeln.
+  function autoAssignments() {
+    const mods = data().modules, chosen = new Set(mods.map(m => m.color).filter(k => SUBJECT_COLORS[k]));
+    const timetable = (typeof automaticEvents !== 'undefined' ? automaticEvents : []).filter(e => e.kind === 'study' || e.source === 'hochschule').map(e => String(e.title).replace(/^🎓\s*/, '').trim());
+    const names = [...new Set([...mods.filter(m => !SUBJECT_COLORS[m.color]).map(m => m.name.trim()), ...timetable].map(n => n.toLowerCase()).filter(Boolean))]
+      .filter(n => !mods.some(m => SUBJECT_COLORS[m.color] && m.name.trim().toLowerCase() === n)).sort();
+    const free = COLOR_KEYS.filter(k => !chosen.has(k)), map = {};
+    names.forEach((n, i) => { map[n] = free.length ? free[i % free.length] : autoColorKey(n); });
+    return map;
+  }
+  function subjectColor(title) {
+    const name = String(title || '').replace(/^🎓\s*/, '').trim(); if (!name) return null;
+    const m = data().modules.find(x => x.name.trim().toLowerCase() === name.toLowerCase());
+    return SUBJECT_COLORS[m?.color] || SUBJECT_COLORS[autoAssignments()[name.toLowerCase()] || autoColorKey(name)];
+  }
+  function colorPicker(current, name) {
+    const chosen = SUBJECT_COLORS[current] ? current : (autoAssignments()[String(name || '').trim().toLowerCase()] || autoColorKey(name || ''));
+    return `<fieldset class="ws-field ch-colors"><span>Farbe im Kalender</span><div class="ch-color-row">${COLOR_KEYS.map(key => `<label class="ch-color" title="${SUBJECT_COLORS[key].name}"><input type="radio" name="color" value="${key}" ${key === chosen ? 'checked' : ''}><i style="background:${SUBJECT_COLORS[key].color}"></i><small>${SUBJECT_COLORS[key].name}</small></label>`).join('')}</div></fieldset>`;
+  }
+  function save(message) { persist(); render(); syncCalendar(); window.ZuhauseCalendar?.render?.(); window.ZuhauseFeatures?.refresh?.(); if (message) toast(message); }
 
   // ---------- Hilfsdialog ----------
   function dialog(title, html, onSave, extraButton) {
@@ -74,14 +103,14 @@
       </article>
       <div class="ws-section-head"><div><span class="kicker">Studium</span><h2>Module</h2></div><button class="primary" data-ch-module-new>＋ Modul</button></div>
       ${fromTimetable.length ? `<div class="lou-suggestions"><span>Aus dem Stundenplan:</span>${fromTimetable.map(name => `<button data-ch-module-suggest="${h(name)}">＋ ${h(name)}</button>`).join('')}</div>` : ''}
-      <div class="ch-modules">${c.modules.map(m => `<article class="card ch-module"><div class="ch-module-head"><div><strong>${h(m.name)}</strong>${m.note ? `<small>${h(m.note)}</small>` : ''}</div><button class="ws-van-edit" data-ch-module-edit="${h(m.id)}" aria-label="Modul bearbeiten">✎</button></div>
+      <div class="ch-modules">${c.modules.map(m => `<article class="card ch-module"><div class="ch-module-head"><div><strong><i class="ch-module-dot" style="background:${subjectColor(m.name)?.color || '#999'}"></i>${h(m.name)}</strong>${m.note ? `<small>${h(m.note)}</small>` : ''}</div><button class="ws-van-edit" data-ch-module-edit="${h(m.id)}" aria-label="Modul bearbeiten">✎</button></div>
         ${(m.exams || []).slice().sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))).map(e => `<div class="ch-exam status-${h(e.status || 'open')}"><div><strong>${h(e.type)}</strong><small>${h(examLine(e))}${e.status && e.status !== 'open' ? ` · ${h(EXAM_STATUS[e.status])}` : ''}${e.grade ? ` · Note ${h(e.grade)}` : ''}</small></div><button class="ws-van-edit" data-ch-exam-edit="${h(m.id)}:${h(e.id)}" aria-label="Prüfungsleistung bearbeiten">✎</button></div>`).join('') || '<p class="ws-muted">Noch keine Prüfungsleistung.</p>'}
         <button class="ws-text-button" data-ch-exam-new="${h(m.id)}">＋ Prüfungsleistung</button></article>`).join('') || '<div class="ws-empty"><strong>Noch kein Modul eingetragen.</strong><p>Lege deine Module an und trage dazu die Prüfungsleistungen mit Datum ein, z. B. Embodiment – Präsentation – 17.12.2026.</p></div>'}</div>`;
   }
   function editModule(id, presetName) {
     const c = data(), m = c.modules.find(x => x.id === id);
-    dialog(m ? 'Modul bearbeiten' : 'Modul hinzufügen', `${field('Modul', 'name', m?.name || presetName || '', 'text', 'required maxlength="120" placeholder="z. B. Embodiment"')}${field('Notiz (optional)', 'note', m?.note || '', 'text', 'maxlength="160" placeholder="z. B. Dozentin, Semester"')}`,
-      f => { const c = data(), m = id ? freshModule(id) : null; const name = String(f.get('name')).trim(); if (!name) return false; if (m) Object.assign(m, { name, note: String(f.get('note')).trim() }); else c.modules.push({ id: uid(), name, note: String(f.get('note')).trim(), exams: [] }); save('Modul gespeichert'); },
+    dialog(m ? 'Modul bearbeiten' : 'Modul hinzufügen', `${field('Modul', 'name', m?.name || presetName || '', 'text', 'required maxlength="120" placeholder="z. B. Embodiment"')}${field('Notiz (optional)', 'note', m?.note || '', 'text', 'maxlength="160" placeholder="z. B. Dozentin, Semester"')}${colorPicker(m?.color, m?.name || presetName)}`,
+      f => { const c = data(), m = id ? freshModule(id) : null; const name = String(f.get('name')).trim(); if (!name) return false; const color = SUBJECT_COLORS[f.get('color')] ? String(f.get('color')) : autoColorKey(name); if (m) Object.assign(m, { name, note: String(f.get('note')).trim(), color }); else c.modules.push({ id: uid(), name, note: String(f.get('note')).trim(), color, exams: [] }); save('Modul gespeichert'); },
       m ? removeButton('Modul entfernen', `Modul „${m.name}“ mit allen Prüfungsleistungen entfernen?`, () => { const c = data(); c.modules = c.modules.filter(x => x.id !== id); save('Modul entfernt'); }) : null);
   }
   function editExam(moduleId, examId) {
@@ -262,7 +291,7 @@
 
   // ---------- Kalender, „Demnächst“ ----------
   function syncCalendar() {
-    const items = allExams().filter(e => e.date).map(e => ({ id: `exam:${e.id}`, calendarKey: 'person2', title: `📝 ${e.module.name} – ${e.type}${e.status && e.status !== 'open' ? ` (${EXAM_STATUS[e.status]})` : ''}`, allDay: true, startDate: e.date, endDate: e.date, startTime: '', endTime: '', labelColor: 'violet', location: '', url: '', notes: 'Prüfungsleistung aus Charleens Studium', revision: 1, readOnly: true, source: 'studium', recurrence: null, participantKeys: ['person2'], reminderMinutes: [] }));
+    const items = allExams().filter(e => e.date).map(e => ({ id: `exam:${e.id}`, calendarKey: 'person2', studySubject: e.module.name, title: `📝 ${e.module.name} – ${e.type}${e.status && e.status !== 'open' ? ` (${EXAM_STATUS[e.status]})` : ''}`, allDay: true, startDate: e.date, endDate: e.date, startTime: '', endTime: '', labelColor: 'violet', location: '', url: '', notes: 'Prüfungsleistung aus Charleens Studium', revision: 1, readOnly: true, source: 'studium', recurrence: null, participantKeys: ['person2'], reminderMinutes: [] }));
     window.ZuhauseCalendar?.setExtraEvents?.('exams', items);
   }
   function upcomingEntries(today, limit) {
@@ -314,5 +343,5 @@
   go = function (target) { originalGo(target); if (target === 'study') render(); };
   const oldRender = renderAll; renderAll = function () { oldRender(); syncCalendar(); if (document.querySelector('#study.active')) render(); };
   install(); render(); syncCalendar();
-  window.ZuhauseCharleen = { render, upcomingEntries, shift };
+  window.ZuhauseCharleen = { render, upcomingEntries, shift, subjectColor };
 })();

@@ -42,7 +42,10 @@
   function safeUrl(value) { try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } }
   function calendarFor(event) { return state.calendars[event.calendarKey] || CALENDARS.shared; }
   // Die Person bestimmt immer die Farbe; eine Farbmarkierung erscheint nur noch als kleiner Punkt.
-  function colorsFor(event) { const calendar = CALENDARS[event.calendarKey] || CALENDARS.shared; return { ...calendar, label: event.labelColor && LABELS[event.labelColor] ? LABELS[event.labelColor].color : '' }; }
+  // Ausnahme (Wunsch Charleen, 04.12.2026): Uni-Termine bekommen je Fach eine eigene Farbe (wählbar unter Charleen › Studium).
+  function colorsFor(event) { const calendar = CALENDARS[event.calendarKey] || CALENDARS.shared;
+    if (event.studySubject) { const subject = window.ZuhauseCharleen?.subjectColor?.(event.studySubject); if (subject) return { ...calendar, color: subject.color, soft: subject.soft, label: '' }; }
+    return { ...calendar, label: event.labelColor && LABELS[event.labelColor] ? LABELS[event.labelColor].color : '' }; }
   function displayTime(event) { const base = event.allDay ? 'Ganztägig' : `${(event.startTime || '00:00').slice(0, 5)} Uhr`; return event.spanLength > 1 ? `${event.spanDay === 1 ? base : 'Fortsetzung'} · Tag ${event.spanDay} von ${event.spanLength}` : base; }
   function dateLabel(value, options = { weekday: 'long', day: 'numeric', month: 'long' }) { return new Intl.DateTimeFormat('de-DE', options).format(dateFromIso(value)); }
   function monthLabel(value) { return new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(value); }
@@ -69,6 +72,7 @@
       location: '', url: item.url || '', notes: item.note || '', revision: 1, readOnly: true,
       source: item.source || item.kind || 'Automatisch', status: item.status || 'scheduled', recurrence: null,
       participantKeys: key === 'shared' ? ['person1', 'person2'] : [key], reminderMinutes: [],
+      studySubject: item.kind === 'study' || item.source === 'hochschule' ? String(item.title || '').replace(/^🎓\s*/, '').trim() : '',
     };
   }
   function addMinutes(value, amount) {
