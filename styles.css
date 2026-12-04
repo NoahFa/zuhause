@@ -23,3 +23,14 @@ textarea{font:inherit}.calendar-titlebar{display:flex;align-items:end;justify-co
 .document-visibility{display:grid;gap:4px;color:var(--muted);font-size:10px;font-weight:750}.document-visibility select{border:1px solid var(--line);background:#fff;border-radius:11px;padding:10px;color:var(--ink)}.category-bars>p{color:var(--muted);margin:0}.field>span{font-size:12px;font-weight:750}
 @media(max-width:760px){.document-actions{grid-template-columns:1fr 1fr}.document-visibility{grid-column:1/-1}}
 .expense-row>span:nth-child(2),.check-row>span:last-child{min-width:0}.expense-row>span:nth-child(2) strong,.expense-row>span:nth-child(2) small,.check-row strong{overflow-wrap:anywhere}
+
+/* Flüssiges Scrollen auf dem iPhone (Wunsch Noah, 04.12.2026):
+   1) Eingabefelder mindestens 16 px – sonst zoomt Safari beim Antippen hinein und das Scrollen hakt danach.
+   2) Fenster scrollen nur an einer Stelle (das Fenster selbst), passend zur sichtbaren Höhe mit Tastatur.
+   3) Hinter einem offenen Fenster scrollt die Seite nicht mit. */
+@media (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)!important}
+}
+dialog[open]:not(.scanner-dialog){max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+dialog[open]:not(.scanner-dialog) form{max-height:none!important;overflow:visible!important}
+html:has(dialog[open]){overflow:hidden}
